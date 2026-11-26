@@ -1,0 +1,26 @@
+# Data and model files (large, re-created by the scripts)
+data/
+checkpoints/
+*.pt
+*.pth
+*.zip
+
+# Generated results (keep the folder, not its contents)
+results/*
+!results/.gitkeep
+
+# Credentials: never commit these
+kaggle.json
+.env
+
+# Python / notebooks
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

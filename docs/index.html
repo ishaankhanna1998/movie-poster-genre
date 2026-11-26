@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Judging a Movie by Its Cover: predicting film genre from posters</title>
+<meta name="description" content="A convolutional neural network that predicts a film's genre from its poster, used as a consistency check for movie marketing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;900&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F3F2F7;      /* cool screen-grey */
+    --ink: #1D1B2E;        /* deep indigo, the page's "black" */
+    --muted: #5E5A73;
+    --rule: #D5D3E0;
+    --panel: #E8E6F0;
+    --link: #3B2FB0;
+    --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+    --body: "Source Serif 4", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--body); font-size: 1.125rem; line-height: 1.65;
+  }
+  a { color: var(--link); text-underline-offset: 0.18em; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; border-radius: 2px; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+  .prose { max-width: 40rem; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 3rem; align-items: center; padding-top: 4.5rem; padding-bottom: 4rem;
+  }
+  .hero h1 {
+    font-family: var(--display); font-weight: 900; font-size: clamp(3.4rem, 8vw, 6.4rem);
+    line-height: 0.88; letter-spacing: -0.01em; margin: 0 0 1.4rem;
+  }
+  .hero .sub {
+    font-family: var(--display); font-weight: 500; font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+    line-height: 1.15; color: var(--muted); margin: 0 0 1.6rem; max-width: 24ch;
+  }
+  .hero p.lede { margin: 0 0 1.8rem; max-width: 34rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .btn {
+    display: inline-block; font-family: var(--display); font-weight: 700; font-size: 1.2rem;
+    letter-spacing: 0.02em; text-decoration: none; padding: 0.55rem 1.15rem 0.6rem;
+    border: 2px solid var(--ink); color: var(--ink); border-radius: 3px;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--link); border-color: var(--link); color: #fff; }
+
+  /* Poster wall: original abstract compositions, one per genre convention */
+  .wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; margin: 0; }
+  .wall figure { margin: 0; }
+  .wall svg {
+    display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; border-radius: 3px;
+    box-shadow: 0 1px 0 rgba(29, 27, 46, 0.25), 0 10px 22px -12px rgba(29, 27, 46, 0.45);
+  }
+  .wall figcaption {
+    font-family: var(--display); font-weight: 700; font-size: 1.05rem; margin-top: 0.4rem; letter-spacing: 0.01em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wall figure { animation: lights-up 700ms cubic-bezier(.2,.7,.2,1) both; }
+    .wall figure:nth-child(1) { animation-delay: 60ms; }  .wall figure:nth-child(2) { animation-delay: 120ms; }
+    .wall figure:nth-child(3) { animation-delay: 180ms; } .wall figure:nth-child(4) { animation-delay: 240ms; }
+    .wall figure:nth-child(5) { animation-delay: 300ms; } .wall figure:nth-child(6) { animation-delay: 360ms; }
+    .wall figure:nth-child(7) { animation-delay: 420ms; } .wall figure:nth-child(8) { animation-delay: 480ms; }
+    @keyframes lights-up { from { opacity: 0; filter: brightness(0.2); } to { opacity: 1; filter: none; } }
+  }
+
+  /* ---------- Sections ---------- */
+  section.block { padding: 3.5rem 0; border-top: 1px solid var(--rule); }
+  section.block > .wrap { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: 2.5rem; }
+  h2 {
+    font-family: var(--display); font-weight: 700; font-size: 2.3rem; line-height: 1;
+    margin: 0; letter-spacing: 0.005em;
+  }
+  h3 { font-family: var(--display); font-weight: 700; font-size: 1.45rem; line-height: 1.1; margin: 0 0 0.35rem; }
+  p { margin: 0 0 1.1rem; }
+  p:last-child { margin-bottom: 0; }
+
+  /* Hypothesis: three claims, each tied to the genres it concerns */
+  .claims { display: grid; gap: 1.6rem; max-width: 42rem; }
+  .claim { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+  .swatches { display: flex; gap: 4px; padding-top: 0.35rem; }
+  .swatches span { width: 14px; height: 21px; border-radius: 2px; display: block; }
+  .claim p { margin: 0; }
+
+  /* Data facts */
+  dl.facts { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.6rem 1.5rem; margin: 0 0 1.6rem; max-width: 42rem; }
+  dl.facts dt { font-family: var(--display); font-weight: 700; font-size: 1.15rem; }
+  dl.facts dd { margin: 0; }
+
+  /* Pipeline: a real sequence, so it is numbered */
+  ol.pipeline {
+    list-style: none; margin: 0 0 1.8rem; padding: 0; counter-reset: step;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; position: relative;
+  }
+  ol.pipeline li { counter-increment: step; position: relative; padding: 2.9rem 1rem 0 0; font-size: 1rem; line-height: 1.5; }
+  ol.pipeline li::before {
+    content: counter(step); position: absolute; top: 0; left: 0; width: 2.1rem; height: 2.1rem;
+    display: grid; place-items: center; background: var(--ink); color: var(--paper);
+    font-family: var(--display); font-weight: 700; font-size: 1.15rem; border-radius: 50%; z-index: 1;
+  }
+  ol.pipeline li::after {
+    content: ""; position: absolute; top: 1.05rem; left: 2.1rem; right: 0; height: 2px; background: var(--rule);
+  }
+  ol.pipeline li:last-child::after { display: none; }
+  ol.pipeline strong { display: block; font-family: var(--display); font-weight: 700; font-size: 1.3rem; line-height: 1.1; margin-bottom: 0.25rem; }
+  .muted { color: var(--muted); }
+
+  /* Outcome scenarios */
+  .scenarios { display: grid; gap: 0; max-width: 46rem; border-top: 2px solid var(--ink); }
+  .scenario { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 1.5rem; padding: 1.15rem 0; border-bottom: 1px solid var(--rule); }
+  .scenario .if { font-family: var(--display); font-weight: 700; font-size: 1.3rem; line-height: 1.15; }
+  .scenario .then { font-size: 1.02rem; }
+  .scenario-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 1.5rem; padding: 0.6rem 0; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 0.95rem; font-style: italic; }
+
+  ul.plain { margin: 0; padding-left: 1.1rem; max-width: 40rem; }
+  ul.plain li { margin-bottom: 0.5rem; }
+
+  /* Billing block: credits in the poster's own vernacular */
+  footer.billing { border-top: 1px solid var(--rule); padding: 3rem 0 4rem; }
+  .billing p {
+    font-family: var(--display); font-weight: 500; font-stretch: condensed; font-size: 1.05rem; line-height: 1.35;
+    color: var(--muted); max-width: 46rem; margin: 0 0 1rem; text-align: justify; text-align-last: left;
+  }
+  .billing strong { color: var(--ink); font-weight: 700; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: 1fr; padding-top: 3rem; gap: 2.5rem; }
+    section.block > .wrap { grid-template-columns: 1fr; gap: 1.2rem; }
+    ol.pipeline { grid-template-columns: 1fr; gap: 1.2rem; }
+    ol.pipeline li { padding: 0 0 0 3.1rem; min-height: 2.1rem; }
+    ol.pipeline li::after { top: 2.1rem; bottom: -1.2rem; left: 1.02rem; right: auto; width: 2px; height: auto; }
+  }
+  @media (max-width: 560px) {
+    body { font-size: 1.05rem; }
+    .wall { gap: 0.6rem; }
+    .wall figcaption { font-size: 0.95rem; }
+    .scenario, .scenario-head { grid-template-columns: 1fr; gap: 0.3rem; }
+    .scenario-head { display: none; }
+    dl.facts { grid-template-columns: 1fr; gap: 0.1rem; }
+    dl.facts dd { margin-bottom: 0.7rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap hero">
+  <div>
+    <h1>Judging a Movie by Its Cover</h1>
+    <p class="sub">Predicting film genre from posters with convolutional neural networks</p>
+    <p class="lede">A poster has a few seconds to tell an audience what kind of film it is. This project trains a CNN to name a film's genre from its poster alone, and uses it as a consistency check for movie marketing: if the model can't tell a horror poster is horror, the audience may not either.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/YOUR-USERNAME/movie-poster-genre">View the code on GitHub</a>
+      <a class="btn" href="#outcomes">How to read the outcomes</a>
+    </div>
+  </div>
+
+  <div class="wall" role="list" aria-label="Illustrations of the visual conventions of the eight genres">
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <rect width="120" height="180" fill="#17141F"/>
+        <rect x="50" y="46" width="20" height="82" fill="#E8E2C8"/>
+        <path d="M60 104c-3 0-4 3-4 6v18h8v-18c0-3-1-6-4-6zm0-8a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z" fill="#17141F"/>
+        <path d="M0 150h120v30H0z" fill="#0D0B12"/>
+        <path d="M18 150v12M34 150v6M88 150v16M101 150v8" stroke="#9E1B24" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <figcaption>Horror</figcaption>
+    </figure>
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <rect width="120" height="180" fill="#FFD23F"/>
+        <circle cx="96" cy="30" r="9" fill="#FFF"/>
+        <path d="M22 150c0-38 16-66 38-66s38 28 38 66z" fill="#3BCEAC"/>
+        <circle cx="48" cy="112" r="10" fill="#FFF"/><circle cx="72" cy="112" r="10" fill="#FFF"/>
+        <circle cx="50" cy="114" r="4.5" fill="#1D1B2E"/><circle cx="70" cy="114" r="4.5" fill="#1D1B2E"/>
+        <path d="M50 132q10 8 20 0" stroke="#1D1B2E" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect y="150" width="120" height="30" fill="#EE4266"/>
+      </svg>
+      <figcaption>Animation</figcaption>
+    </figure>
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <defs><linearGradient id="sf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070D24"/><stop offset="1" stop-color="#1E3A8A"/></linearGradient></defs>
+        <rect width="120" height="180" fill="url(#sf)"/>
+        <g fill="#CFE8FF"><circle cx="20" cy="24" r="1"/><circle cx="84" cy="16" r="1.3"/><circle cx="104" cy="52" r="0.9"/><circle cx="36" cy="64" r="1.1"/><circle cx="66" cy="40" r="0.8"/><circle cx="12" cy="98" r="0.9"/></g>
+        <circle cx="60" cy="236" r="110" fill="#0B1435" stroke="#6EC6FF" stroke-width="2.5"/>
+        <path d="M54 92l6-26l6 26z" fill="#E6EEF8"/>
+        <path d="M57 92h6l-3 12z" fill="#FF9F43"/>
+      </svg>
+      <figcaption>Sci-Fi</figcaption>
+    </figure>
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <defs><linearGradient id="ro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBD5DC"/><stop offset="1" stop-color="#F49AAE"/></linearGradient></defs>
+        <rect width="120" height="180" fill="url(#ro)"/>
+        <circle cx="60" cy="108" r="34" fill="#FFF3F5" opacity=".8"/>
+        <path d="M44 150v-30c0-8 4-13 9-13s9 5 9 13v30z" fill="#7A2E48"/><circle cx="53" cy="98" r="7" fill="#7A2E48"/>
+        <path d="M60 150v-27c0-7 4-12 8-12s8 5 8 12v27z" fill="#B23A5E"/><circle cx="68" cy="103" r="6.2" fill="#B23A5E"/>
+        <rect y="150" width="120" height="30" fill="#7A2E48"/>
+      </svg>
+      <figcaption>Romance</figcaption>
+    </figure>
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <rect width="120" height="180" fill="#F26A1B"/>
+        <path d="M0 120L120 70v110H0z" fill="#2B2118"/>
+        <path d="M70 40l14 30l-12-6l8 28l-22-34l12 4z" fill="#FFE8A3"/>
+        <path d="M38 118l8-20l10 4l6-10l4 3l-6 14l-10-3l-6 14z" fill="#2B2118"/><circle cx="58" cy="86" r="4" fill="#2B2118"/>
+        <g stroke="#FFF" stroke-width="1.5" stroke-linecap="round"><path d="M92 112l8-4M96 124l9 1M88 134l6 6"/></g>
+      </svg>
+      <figcaption>Action</figcaption>
+    </figure>
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <rect width="120" height="180" fill="#CFE8E0"/>
+        <circle cx="84" cy="58" r="15" fill="#F2B544"/>
+        <path d="M0 132l30-46l22 30l18-24l50 58v30H0z" fill="#5BA08B"/>
+        <path d="M0 150l40-34l28 22l20-14l32 26v30H0z" fill="#2F6B5E"/>
+        <path d="M56 180q4-16 14-24t6-14" stroke="#E9DFC4" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </svg>
+      <figcaption>Adventure</figcaption>
+    </figure>
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <rect width="120" height="180" fill="#FFF07A"/>
+        <circle cx="44" cy="96" r="26" fill="#FF5D73"/><circle cx="78" cy="104" r="24" fill="#2EC4B6"/>
+        <circle cx="36" cy="90" r="3" fill="#1D1B2E"/><circle cx="50" cy="90" r="3" fill="#1D1B2E"/>
+        <path d="M32 102q11 12 24 0" stroke="#1D1B2E" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="72" cy="98" r="3" fill="#1D1B2E"/><circle cx="85" cy="98" r="3" fill="#1D1B2E"/>
+        <path d="M70 110q8 10 18 0" stroke="#1D1B2E" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect y="150" width="120" height="30" fill="#1D1B2E"/>
+      </svg>
+      <figcaption>Comedy</figcaption>
+    </figure>
+    <figure role="listitem">
+      <svg viewBox="0 0 120 180" aria-hidden="true">
+        <rect width="120" height="180" fill="#8E8A86"/>
+        <rect x="74" y="34" width="26" height="40" fill="#D9D3C7"/>
+        <path d="M87 34v40M74 54h26" stroke="#8E8A86" stroke-width="2"/>
+        <path d="M14 180v-40c0-14 6-26 14-32c-4-6-6-14-4-22c3-14 16-22 30-20c14 2 22 16 18 30l6 10l-6 3c0 8-4 12-12 12v59z" fill="#3E3A39"/>
+        <g stroke="#BDB7AE" stroke-width="1" opacity=".7"><path d="M10 10l-4 30M30 4l-4 30M108 96l-4 30M100 124l-4 30M50 0l-4 24"/></g>
+      </svg>
+      <figcaption>Drama</figcaption>
+    </figure>
+  </div>
+</header>
+
+<main>
+  <section class="block" id="purpose">
+    <div class="wrap">
+      <h2>Purpose</h2>
+      <div class="prose">
+        <p>Studios spend heavily on key art, and a poster's first job is to put the film in the right mental category. A horror film whose poster reads as a drama risks attracting the wrong audience and losing the right one.</p>
+        <p>This project asks whether those visual conventions are consistent enough for a model to learn. A model that recognizes genre from posters can act as an outside reader for a marketing team: if it can't place a draft poster in its intended genre, the design may be sending a mixed message. The same model also shows which genres have a strong visual identity and which blur together.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="hypothesis">
+    <div class="wrap">
+      <h2>Hypothesis</h2>
+      <div class="claims">
+        <div class="claim">
+          <div class="swatches" aria-hidden="true"><span style="background:#17141F"></span><span style="background:#3BCEAC"></span><span style="background:#1E3A8A"></span></div>
+          <div>
+            <h3>Distinctive genres are easy to recognize</h3>
+            <p>Horror, Animation and Sci-Fi follow strong visual conventions, so the model identifies them far more reliably than broad genres like Drama and Comedy.</p>
+          </div>
+        </div>
+        <div class="claim">
+          <div class="swatches" aria-hidden="true"><span style="background:#F26A1B"></span><span style="background:#2F6B5E"></span></div>
+          <div>
+            <h3>Action and Adventure share a look</h3>
+            <p>The two genres use the same visual language of motion, scale and landscape, so they are the pair the model confuses most.</p>
+          </div>
+        </div>
+        <div class="claim">
+          <div class="swatches" aria-hidden="true"><span style="background:#FF5D73"></span><span style="background:#8E8A86"></span></div>
+          <div>
+            <h3>Imagery carries the signal, not text</h3>
+            <p>Predictions are driven by faces, colour and composition rather than by title lettering, which heatmaps of the model's attention can confirm or reject.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="data">
+    <div class="wrap">
+      <h2>Data</h2>
+      <div>
+        <dl class="facts">
+          <dt>Source</dt><dd><a href="https://www.kaggle.com/datasets/neha1703/movie-genre-from-its-poster">Movie Genre from its Poster</a> on Kaggle, built from IMDb</dd>
+          <dt>Size</dt><dd>About 40,000 films with poster images and genre tags</dd>
+          <dt>Input</dt><dd>The poster, resized to 224 × 224 pixels</dd>
+          <dt>Output</dt><dd>One of eight genres: Action, Adventure, Animation, Comedy, Drama, Horror, Romance, Sci-Fi</dd>
+        </dl>
+        <div class="prose">
+          <p>Most films carry two or three genre tags, so each film is labelled with the <em>rarest</em> of its target genres. "Animation, Comedy" becomes Animation; "Comedy, Romance" becomes Romance. Drama and Comedy are attached to most films, while the rarer genre is usually the one the poster is selling. Each genre is capped at 3,000 posters so the broad genres don't dominate.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="approach">
+    <div class="wrap">
+      <h2>Approach</h2>
+      <div>
+        <ol class="pipeline">
+          <li><strong>Collect</strong><span class="muted">Download posters and IMDb genre tags</span></li>
+          <li><strong>Label</strong><span class="muted">Assign each film its rarest genre, then balance</span></li>
+          <li><strong>Split</strong><span class="muted">70% train, 15% validation, 15% test</span></li>
+          <li><strong>Fine-tune</strong><span class="muted">ResNet-50 pretrained on ImageNet, in two stages</span></li>
+          <li><strong>Evaluate</strong><span class="muted">Accuracy against baselines, confusion matrix, Grad-CAM</span></li>
+        </ol>
+        <div class="prose">
+          <p>The model starts from a ResNet-50 that already recognizes general visual features from millions of photos. Its final layer is replaced with one output per genre. Training first updates only that new layer, then fine-tunes the whole network with a small learning rate so it adapts to posters without forgetting what it knows.</p>
+          <p>Augmentation is limited to crops and flips. Colour is left untouched because it is one of the strongest genre cues. Results are compared against two baselines: always guessing the most common genre, and guessing at random.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="outcomes">
+    <div class="wrap">
+      <h2>Reading the outcomes</h2>
+      <div>
+        <p class="prose">Each possible result says something different about how posters communicate genre.</p>
+        <div class="scenarios">
+          <div class="scenario-head" aria-hidden="true"><span>If the evaluation shows</span><span>It suggests</span></div>
+          <div class="scenario"><div class="if">Accuracy well above both baselines</div><div class="then">Posters carry consistent, learnable genre signals, so a model can serve as a practical marketing check.</div></div>
+          <div class="scenario"><div class="if">Accuracy close to the baselines</div><div class="then">Posters signal genre weakly. Audiences may rely more on title, cast and trailers than on poster design.</div></div>
+          <div class="scenario"><div class="if">Horror, Animation and Sci-Fi recognized well; Drama poorly</div><div class="then">Some genres have strong visual conventions, while broad genres have no visual identity of their own.</div></div>
+          <div class="scenario"><div class="if">Action and Adventure frequently swapped</div><div class="then">The two share one visual language, which makes it harder for a film to stand out from its competitors.</div></div>
+          <div class="scenario"><div class="if">Heatmaps centred on faces, colour and objects</div><div class="then">The model has learned genuine design conventions that a designer could act on.</div></div>
+          <div class="scenario"><div class="if">Heatmaps centred on title text or logos</div><div class="then">The model is taking a shortcut, and its predictions say less about visual design.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="limitations">
+    <div class="wrap">
+      <h2>Limitations</h2>
+      <ul class="plain">
+        <li>Genre tags describe the film, not the poster. Some posters are deliberately ambiguous.</li>
+        <li>Giving each film a single label simplifies films that genuinely span several genres.</li>
+        <li>Poster styles change across decades, so conventions learned from one era may not hold in another.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="billing">
+  <div class="wrap">
+    <p><strong>Judging a Movie by Its Cover</strong> a deep learning project by <strong>YOUR NAME</strong> built with PyTorch and torchvision on a ResNet-50 pretrained on ImageNet trained on Google Colab poster images and genre labels from IMDb via the Movie Genre from its Poster dataset on Kaggle used for non-commercial research genre illustrations on this page are original drawings and not real posters code released under the MIT License</p>
+    <p><a href="https://github.com/YOUR-USERNAME/movie-poster-genre">Source code on GitHub</a></p>
+  </div>
+</footer>
+
+</body>
+</html>

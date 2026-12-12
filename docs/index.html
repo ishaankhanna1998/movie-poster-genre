@@ -132,6 +132,21 @@
   }
   .billing strong { color: var(--ink); font-weight: 700; }
 
+  .verdict { margin-top: 0.5rem !important; font-size: 1rem; }
+  .verdict b { font-family: var(--display); font-weight: 700; font-size: 1.1rem; letter-spacing: 0.01em; }
+  .verdict .yes { color: #2b8a3e; } .verdict .part { color: #b5651d; }
+  figure.result { margin: 2rem 0 0; max-width: 46rem; }
+  figure.result img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 3px; background: #fff; }
+  figure.result.narrow { max-width: 30rem; }
+  figure.result figcaption { font-size: 0.95rem; color: var(--muted); margin-top: 0.5rem; font-style: italic; }
+  table.runs { border-collapse: collapse; width: 100%; max-width: 46rem; font-size: 0.98rem; margin: 0.4rem 0 1.4rem; }
+  table.runs th, table.runs td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  table.runs th { font-family: var(--display); font-weight: 700; font-size: 1.1rem; border-bottom: 2px solid var(--ink); }
+  table.runs td.n, table.runs th.n { text-align: right; white-space: nowrap; }
+  table.runs tr.main td { font-weight: 600; }
+  .table-scroll { overflow-x: auto; }
+  section.block > .wrap > *, .hero > * { min-width: 0; }
+
   @media (max-width: 900px) {
     .hero { grid-template-columns: 1fr; padding-top: 3rem; gap: 2.5rem; }
     section.block > .wrap { grid-template-columns: 1fr; gap: 1.2rem; }
@@ -156,10 +171,10 @@
   <div>
     <h1>Judging a Movie by Its Cover</h1>
     <p class="sub">Predicting film genre from posters with convolutional neural networks</p>
-    <p class="lede">A poster has a few seconds to tell an audience what kind of film it is. This project trains a CNN to name a film's genre from its poster alone, and uses it as a consistency check for movie marketing: if the model can't tell a horror poster is horror, the audience may not either.</p>
+    <p class="lede">A poster has a few seconds to tell an audience what kind of film it is. This project trains a CNN to name a film's genre from its poster alone, and uses it as a consistency check for movie marketing: if the model can't tell a horror poster is horror, the audience may not either. Trained on 18,186 posters, it reached 42.8% accuracy across eight genres, about 2.6 times the baseline, and revealed which genres are marketed most consistently.</p>
     <div class="actions">
-      <a class="btn primary" href="https://github.com/YOUR-USERNAME/movie-poster-genre">View the code on GitHub</a>
-      <a class="btn" href="#outcomes">How to read the outcomes</a>
+      <a class="btn primary" href="https://github.com/ishaankhanna1998/movie-poster-genre">View the code on GitHub</a>
+      <a class="btn" href="#findings">See the findings</a>
     </div>
   </div>
 
@@ -266,13 +281,14 @@
 
   <section class="block" id="hypothesis">
     <div class="wrap">
-      <h2>Hypothesis</h2>
+      <h2>Hypotheses</h2>
       <div class="claims">
         <div class="claim">
           <div class="swatches" aria-hidden="true"><span style="background:#17141F"></span><span style="background:#3BCEAC"></span><span style="background:#1E3A8A"></span></div>
           <div>
             <h3>Distinctive genres are easy to recognize</h3>
             <p>Horror, Animation and Sci-Fi follow strong visual conventions, so the model identifies them far more reliably than broad genres like Drama and Comedy.</p>
+            <p class="verdict"><b class="part">Partly supported.</b> Animation (73% recall) and Horror (56%) were the most recognizable and Drama (28%) the least, but Sci-Fi (39%) borrowed too much from Horror and Action.</p>
           </div>
         </div>
         <div class="claim">
@@ -280,6 +296,7 @@
           <div>
             <h3>Action and Adventure share a look</h3>
             <p>The two genres use the same visual language of motion, scale and landscape, so they are the pair the model confuses most.</p>
+            <p class="verdict"><b class="part">Partly supported.</b> 15% of Adventure posters were read as Action, but the stronger pattern was every genre drifting toward Comedy.</p>
           </div>
         </div>
         <div class="claim">
@@ -287,6 +304,7 @@
           <div>
             <h3>Imagery carries the signal, not text</h3>
             <p>Predictions are driven by faces, colour and composition rather than by title lettering, which heatmaps of the model's attention can confirm or reject.</p>
+            <p class="verdict"><b class="yes">Mostly supported.</b> Grad-CAM shows attention on faces and central figures; title text drew attention mainly on posters the model got wrong.</p>
           </div>
         </div>
       </div>
@@ -299,12 +317,12 @@
       <div>
         <dl class="facts">
           <dt>Source</dt><dd><a href="https://www.kaggle.com/datasets/neha1703/movie-genre-from-its-poster">Movie Genre from its Poster</a> on Kaggle, built from IMDb</dd>
-          <dt>Size</dt><dd>About 40,000 films with poster images and genre tags</dd>
+          <dt>Size</dt><dd>18,186 posters across eight genres, from about 40,000 IMDb films (28,655 posters were still downloadable)</dd>
           <dt>Input</dt><dd>The poster, resized to 224 × 224 pixels</dd>
           <dt>Output</dt><dd>One of eight genres: Action, Adventure, Animation, Comedy, Drama, Horror, Romance, Sci-Fi</dd>
         </dl>
         <div class="prose">
-          <p>Most films carry two or three genre tags, so each film is labelled with the <em>rarest</em> of its target genres. "Animation, Comedy" becomes Animation; "Comedy, Romance" becomes Romance. Drama and Comedy are attached to most films, while the rarer genre is usually the one the poster is selling. Each genre is capped at 3,000 posters so the broad genres don't dominate.</p>
+          <p>Most films carry two or three genre tags, so each film is labelled with the <em>rarest</em> of its target genres. "Animation, Comedy" becomes Animation; "Comedy, Romance" becomes Romance. Drama and Comedy are attached to most films, while the rarer genre is usually the one the poster is selling. Keeping only single-genre films had left Animation with just 372 posters; this rule keeps them. Each genre is capped at 3,000 posters so the broad genres don't dominate.</p>
         </div>
       </div>
     </div>
@@ -323,25 +341,67 @@
         </ol>
         <div class="prose">
           <p>The model starts from a ResNet-50 that already recognizes general visual features from millions of photos. Its final layer is replaced with one output per genre. Training first updates only that new layer, then fine-tunes the whole network with a small learning rate so it adapts to posters without forgetting what it knows.</p>
-          <p>Augmentation is limited to crops and flips. Colour is left untouched because it is one of the strongest genre cues. Results are compared against two baselines: always guessing the most common genre, and guessing at random.</p>
+          <p>Augmentation is limited to crops and flips. Colour is left untouched because it is one of the strongest genre cues. Results are compared against two baselines: always guessing the most common genre (16.5%), and guessing at random (12.5%).</p>
         </div>
+        <figure class="result">
+          <img src="img/architecture.png" alt="Model architecture: poster input, ResNet-50 backbone, pooling, dropout, linear layer, softmax" loading="lazy">
+          <figcaption>The pretrained backbone is frozen while the new layers learn, then fine-tuned as a whole.</figcaption>
+        </figure>
       </div>
     </div>
   </section>
 
-  <section class="block" id="outcomes">
+  <section class="block" id="findings">
     <div class="wrap">
-      <h2>Reading the outcomes</h2>
+      <h2>Findings</h2>
       <div>
-        <p class="prose">Each possible result says something different about how posters communicate genre.</p>
+        <p class="prose">The model reached <strong>42.8% test accuracy</strong> (macro F1 0.437) across eight genres, against 16.5% for always guessing the most common genre. More useful than the headline number is what it shows about poster design.</p>
         <div class="scenarios">
-          <div class="scenario-head" aria-hidden="true"><span>If the evaluation shows</span><span>It suggests</span></div>
-          <div class="scenario"><div class="if">Accuracy well above both baselines</div><div class="then">Posters carry consistent, learnable genre signals, so a model can serve as a practical marketing check.</div></div>
-          <div class="scenario"><div class="if">Accuracy close to the baselines</div><div class="then">Posters signal genre weakly. Audiences may rely more on title, cast and trailers than on poster design.</div></div>
-          <div class="scenario"><div class="if">Horror, Animation and Sci-Fi recognized well; Drama poorly</div><div class="then">Some genres have strong visual conventions, while broad genres have no visual identity of their own.</div></div>
-          <div class="scenario"><div class="if">Action and Adventure frequently swapped</div><div class="then">The two share one visual language, which makes it harder for a film to stand out from its competitors.</div></div>
-          <div class="scenario"><div class="if">Heatmaps centred on faces, colour and objects</div><div class="then">The model has learned genuine design conventions that a designer could act on.</div></div>
-          <div class="scenario"><div class="if">Heatmaps centred on title text or logos</div><div class="then">The model is taking a shortcut, and its predictions say less about visual design.</div></div>
+          <div class="scenario-head" aria-hidden="true"><span>Finding</span><span>Evidence</span></div>
+          <div class="scenario"><div class="if">Some genres are marketed far more consistently than others</div><div class="then">Animation (73% recall) and Horror (56%) have recognizable poster styles. Drama (28%), Adventure (32%) and Romance (34%) are more often read as something else, so they lean on title, cast and trailer instead.</div></div>
+          <div class="scenario"><div class="if">Comedy is the default guess</div><div class="then">32% of Romance posters and 23% of Drama posters were predicted as Comedy.</div></div>
+          <div class="scenario"><div class="if">Many mistakes aren't really mistakes</div><div class="then">29% of wrong predictions match another of the film's IMDb genre tags; counting them, accuracy rises to 59.3%. The most confident errors are posters whose design signals another genre: illustrated posters read as Animation, skulls and screaming faces as Horror.</div></div>
+          <div class="scenario"><div class="if">Poster conventions have changed over time</div><div class="then">Accuracy rises from 28–34% for 1930s–1970s films to 50% for the 2010s. Each decade's genre mix doesn't explain it: older posters follow conventions the model rarely saw.</div></div>
+          <div class="scenario"><div class="if">Language barely matters</div><div class="then">43.1% accuracy on English-language posters, 42.0% on others, with the same kinds of errors.</div></div>
+        </div>
+        <figure class="result narrow">
+          <img src="img/confusion_matrix.png" alt="Confusion matrix of true versus predicted genre on the test set" loading="lazy">
+          <figcaption>Confusion matrix: each row shows how one true genre was predicted. Note the column of Comedy predictions.</figcaption>
+        </figure>
+        <figure class="result">
+          <img src="img/gradcam_examples.png" alt="Grad-CAM heatmaps over two test posters per genre" loading="lazy">
+          <figcaption>Grad-CAM heatmaps: where the model looked. Green titles are correct predictions, red are wrong.</figcaption>
+        </figure>
+        <figure class="result">
+          <img src="img/accuracy_by_decade.png" alt="Bar chart of test accuracy by release decade, rising from about 28% in the 1930s to 50% in the 2010s" loading="lazy">
+          <figcaption>Test accuracy by release decade.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="experiments">
+    <div class="wrap">
+      <h2>Experiments</h2>
+      <div>
+        <p class="prose">Controlled runs with a smaller ResNet-18, changing one thing at a time (same data, splits and seed). The last column measures overfitting.</p>
+        <div class="table-scroll">
+        <table class="runs">
+          <thead><tr><th>Run</th><th class="n">Test accuracy</th><th class="n">Macro F1</th><th class="n">Train–val gap</th></tr></thead>
+          <tbody>
+            <tr><td>Reference: pretrained, fine-tuned, augmented, class-weighted</td><td class="n">38.6%</td><td class="n">0.395</td><td class="n">16.8</td></tr>
+            <tr><td>Frozen backbone</td><td class="n">35.1%</td><td class="n">0.344</td><td class="n">−5.1</td></tr>
+            <tr><td>Trained from scratch</td><td class="n">22.6%</td><td class="n">0.177</td><td class="n">0.1</td></tr>
+            <tr><td>No augmentation</td><td class="n">38.4%</td><td class="n">0.384</td><td class="n">57.1</td></tr>
+            <tr><td>No class weights</td><td class="n">37.8%</td><td class="n">0.387</td><td class="n">19.5</td></tr>
+            <tr><td>Lower learning rate</td><td class="n">38.3%</td><td class="n">0.395</td><td class="n">4.4</td></tr>
+            <tr class="main"><td>Main model: ResNet-50, two-stage fine-tuning</td><td class="n">42.8%</td><td class="n">0.437</td><td class="n">39.0</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <div class="prose">
+          <p>Transfer learning is essential: training from scratch scored 15.9 points lower. Fine-tuning beat a frozen backbone by 3.5 points. Augmentation and a lower learning rate barely moved accuracy, but they controlled overfitting: without augmentation the model memorized its training posters, while the lower learning rate cut the gap to 4 points.</p>
+          <p>Two follow-ups, prompted by the results, didn't help, and that was informative. Merging Action with Adventure and adding a RomCom label made performance worse relative to its baseline, because romance posters without comedy have little look of their own. Training on English-language films only did not beat training on all of them.</p>
         </div>
       </div>
     </div>
@@ -350,19 +410,23 @@
   <section class="block" id="limitations">
     <div class="wrap">
       <h2>Limitations</h2>
+      <div>
       <ul class="plain">
         <li>Genre tags describe the film, not the poster. Some posters are deliberately ambiguous.</li>
         <li>Giving each film a single label simplifies films that genuinely span several genres.</li>
-        <li>Poster styles change across decades, so conventions learned from one era may not hold in another.</li>
+        <li>About a quarter of poster links no longer work, and training data is concentrated in recent decades.</li>
+        <li>Used as a marketing check, a model like this rewards convention and could discourage original designs. It should inform a designer, not replace one.</li>
       </ul>
+      <p class="prose" style="margin-top:1rem">Next: multi-label classification, longer training at the lower learning rate, masking title text, and relating "genre clarity" to box office performance.</p>
+      </div>
     </div>
   </section>
 </main>
 
 <footer class="billing">
   <div class="wrap">
-    <p><strong>Judging a Movie by Its Cover</strong> a deep learning project by <strong>YOUR NAME</strong> built with PyTorch and torchvision on a ResNet-50 pretrained on ImageNet trained on Google Colab poster images and genre labels from IMDb via the Movie Genre from its Poster dataset on Kaggle used for non-commercial research genre illustrations on this page are original drawings and not real posters code released under the MIT License</p>
-    <p><a href="https://github.com/YOUR-USERNAME/movie-poster-genre">Source code on GitHub</a></p>
+    <p><strong>Judging a Movie by Its Cover</strong> a deep learning project by <strong>Ishaan Khanna</strong> built with PyTorch and torchvision on a ResNet-50 pretrained on ImageNet trained on Google Colab poster images and genre labels from IMDb via the Movie Genre from its Poster dataset on Kaggle used for non-commercial research film language data from TMDB (this product uses the TMDB API but is not endorsed or certified by TMDB) genre illustrations at the top of this page are original drawings and not real posters code released under the MIT License</p>
+    <p><a href="https://github.com/ishaankhanna1998/movie-poster-genre">Source code on GitHub</a></p>
   </div>
 </footer>
 

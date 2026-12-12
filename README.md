@@ -1,114 +1,96 @@
 # Judging a Movie by Its Cover
 
-**Predicting film genre from posters with convolutional neural networks**
+**Can a CNN tell a film's genre from its poster alone, and what does that reveal about how movies are marketed?**
 
-A movie poster has a few seconds to tell an audience what kind of film it is. This project trains a CNN to classify a film's genre from its poster image alone, and uses the model as a **marketing consistency check**: if a model can't recognize the intended genre from a poster, the design may not be sending a clear message.
+A poster has a few seconds to tell an audience what kind of film it is. I fine-tuned a ResNet-50 on 18,186 IMDb posters to classify eight genres, then used the model as a lens on poster design: which genres have a consistent visual identity, why the model gets things wrong, and whether poster conventions have changed over time.
 
-[Project page](https://YOUR-USERNAME.github.io/movie-poster-genre/)
+[Project page](https://ishaankhanna1998.github.io/movie-poster-genre/) · [Notebook](notebooks/poster_genre_end_to_end.ipynb)
 
 ---
 
-## Motivation
+## Key findings
 
-Posters follow strong visual conventions: dark palettes and isolated figures for horror, bright colours and smiling faces for comedy, explosions and vehicles for action. Studios rely on these cues to reach the right audience. A horror film whose poster reads as a drama risks attracting the wrong viewers and losing the right ones.
+- **42.8% accuracy across 8 genres**, about 2.6 times the 16.5% baseline of always predicting the most common genre (random guessing: 12.5%).
+- **Some genres are marketed far more consistently than others.** Animation (73% recall) and Horror (56%) have strong, recognizable poster styles; Drama (28%), Adventure (32%) and Romance (34%) do not.
+- **Comedy is the model's default guess.** 32% of Romance posters and 23% of Drama posters were predicted as Comedy.
+- **Many "mistakes" aren't really mistakes.** 29% of wrong predictions match another of the film's IMDb genre tags; counting those, accuracy rises to 59.3%. Its most confident errors are posters whose *design* signals another genre: illustrated posters read as Animation, skulls and screaming faces as Horror.
+- **Poster conventions have changed over time.** Accuracy rises from 28–34% for 1930s–1970s films to 50% for the 2010s, and the genre mix of each decade does not explain it: older posters follow different conventions, which are under-represented in the training data.
+- **Language matters little.** Accuracy was 43.1% on English-language posters and 42.0% on others.
 
-The project asks two questions:
+<p align="center"><img src="figures/confusion_matrix.png" width="440" alt="Confusion matrix"></p>
 
-1. **Can a CNN learn genre conventions well enough to predict genre from a poster?**
-2. **Which genres have a consistent visual identity, and which blur into each other?**
+## What the model looks at
 
-## Hypothesis
+Grad-CAM heatmaps show the model mostly attends to faces and central figures, and occasionally to title lettering (usually on posters it gets wrong).
 
-- Genres with strong visual conventions (**Horror, Animation, Sci-Fi**) are recognized much more reliably than broad genres (**Drama, Comedy**).
-- **Action and Adventure** are frequently confused, because they share a visual language.
-- The model bases its predictions on imagery (faces, colour, composition) rather than on title text.
+<p align="center"><img src="figures/gradcam_examples.png" width="760" alt="Grad-CAM heatmaps on test posters"></p>
 
-## Data
+## Experiments
 
-[Movie Genre from its Poster](https://www.kaggle.com/datasets/neha1703/movie-genre-from-its-poster) (Kaggle), built from IMDb.
+Controlled ResNet-18 runs, changing one factor at a time (same data, splits and seed; 4 epochs each). The train–validation gap measures overfitting.
 
-| | |
-|---|---|
-| Observation | One film: poster image + IMDb metadata |
-| Size | About 40,000 films with poster links |
-| Input | Poster image, resized to 224 × 224 RGB |
-| Target | One of 8 genres: Action, Adventure, Animation, Comedy, Drama, Horror, Romance, Sci-Fi |
+| Run | Change | Test accuracy | Macro F1 | Train–val gap (pts) |
+|---|---|---|---|---|
+| A. Reference | Pretrained, all layers trained, augmentation, class weights | 38.6% | 0.395 | 16.8 |
+| B. Frozen backbone | Only the output layer trained | 35.1% | 0.344 | −5.1 |
+| C. From scratch | No pretrained weights | 22.6% | 0.177 | 0.1 |
+| D. No augmentation | No cropping or flipping | 38.4% | 0.384 | 57.1 |
+| E. No class weights | Unweighted loss | 37.8% | 0.387 | 19.5 |
+| F. Lower learning rate | 3e-5 instead of 1e-4 | 38.3% | 0.395 | 4.4 |
+| **Main model** | **ResNet-50, two-stage fine-tuning** | **42.8%** | **0.437** | 39.0 |
 
-**Labeling rule.** Most films carry two or three genres. Each film is assigned the **rarest of its target genres** (e.g. "Animation | Comedy" → Animation, "Comedy | Romance" → Romance). Broad genres like Drama and Comedy are attached to most films, while the rarer genre is usually what the poster is selling. Each genre is capped at 3,000 posters to limit imbalance, and the loss is class-weighted for what remains.
+- **Transfer learning is essential:** +15.9 points over training from scratch.
+- **Fine-tuning beats a frozen backbone** by 3.5 points.
+- **Augmentation and a lower learning rate don't change accuracy, but they control overfitting.** Without augmentation the model memorized the training set (93.9% training accuracy); the lower learning rate cut the gap to 4 points.
+- **Two follow-ups prompted by the results didn't help, and that was informative.** Merging Action/Adventure and adding a RomCom label lowered performance relative to its baseline (romance without comedy has little distinctive look), and training on English-language films only did not beat training on all languages.
+
+<p align="center"><img src="figures/accuracy_by_decade.png" width="600" alt="Test accuracy by release decade"></p>
 
 ## Approach
 
-```
-posters ──► clean & label ──► split 70/15/15 ──► ResNet-50 (ImageNet) ──► genre probabilities
-                                                    │
-                                     stage 1: train new output layer only
-                                     stage 2: fine-tune whole network
-```
+<p align="center"><img src="figures/architecture.png" width="760" alt="Model architecture"></p>
 
-- **Model:** ResNet-50 pretrained on ImageNet, with its 1,000-class output layer replaced by an 8-genre layer (with dropout).
-- **Training:** two stages, first the new layer only (backbone frozen, lr 1e-3), then the full network (lr 1e-4), with AdamW, class-weighted cross-entropy, mixed precision and early stopping on validation accuracy.
-- **Augmentation:** random crops and horizontal flips. No colour jitter, since colour is one of the main genre cues.
-- **Baselines:** always predicting the most common genre, and random guessing.
-- **Explainability:** Grad-CAM heatmaps show which regions of each poster drive the prediction.
+- **Data:** [Movie Genre from its Poster](https://www.kaggle.com/datasets/neha1703/movie-genre-from-its-poster) (Kaggle, built from IMDb): about 40,000 films with genre tags and poster links. 28,655 posters were still downloadable; each genre was capped at 3,000, leaving 18,186 posters, split 70/15/15 by genre.
+- **One label per poster:** 74% of films have several genre tags. Keeping only single-genre films left Animation with 372 posters, so each film is instead labeled with its *rarest* target genre (e.g. "Animation | Comedy" becomes Animation), since that's usually what the poster is selling.
+- **Model:** ResNet-50 pretrained on ImageNet with a new dropout + linear head. Stage 1 trains only the head; stage 2 fine-tunes everything at a 10x lower learning rate. Class-weighted cross-entropy, AdamW, crop and flip augmentation (no colour changes, since colour is a genre cue), early stopping.
+- **Language data:** each film's original language from [TMDB](https://www.themoviedb.org/) by IMDb ID (99% matched).
 
-## Repository structure
+## Repository
 
 ```
 movie-poster-genre/
-├── src/
-│   ├── config.py          # genres, paths, hyperparameters
+├── notebooks/poster_genre_end_to_end.ipynb   # full pipeline: data, training, experiments, analysis
+├── src/                                      # core pipeline as standalone scripts
 │   ├── prepare_data.py    # download, clean, label, balance, split
-│   ├── dataset.py         # PyTorch Dataset and transforms
-│   ├── model.py           # pretrained ResNet with a new output layer
 │   ├── train.py           # two-stage fine-tuning with checkpointing
 │   ├── evaluate.py        # test metrics, confusion matrix, Grad-CAM
-│   └── gradcam.py         # Grad-CAM implementation
-├── notebooks/
-│   ├── 01_data_preparation.ipynb   # Colab version of prepare_data
-│   └── 02_training.ipynb           # Colab version of train + evaluate
-├── docs/                  # project page (GitHub Pages)
-├── results/               # metrics and figures written by evaluate.py
-└── requirements.txt
+│   └── config.py, dataset.py, model.py, gradcam.py
+├── figures/                                  # figures used in this README
+└── docs/                                     # project page (GitHub Pages)
 ```
 
 ## How to run
 
-**Google Colab (recommended, free GPU):** open the notebooks in order. Set the runtime to T4 GPU and add your Kaggle API token as a Colab secret named `KAGGLE_API_TOKEN`.
+**Google Colab (recommended):** open the notebook, set the runtime to a T4 GPU and click Run all. Optional Colab secrets: `KAGGLE_API_TOKEN` (the dataset is public, so usually not needed) and `TMDB_TOKEN` (for the language analysis). The first run takes about 1.5 hours, mostly downloading posters and running experiments; everything is cached to Google Drive, so re-runs take about 15 minutes.
 
-**Command line:**
+**Command line (core pipeline):**
 
 ```bash
 pip install -r requirements.txt
-export KAGGLE_API_TOKEN=...          # from kaggle.com/settings/api
-
-python -m src.prepare_data           # download CSV + posters, label, split  → data/
-python -m src.train                  # fine-tune ResNet-50                    → checkpoints/
-python -m src.evaluate               # metrics, figures, predictions          → results/
+python -m src.prepare_data     # data/
+python -m src.train            # checkpoints/
+python -m src.evaluate         # results/
 ```
-
-Quick run on a smaller model: `python -m src.train --arch resnet18 --head-epochs 1 --finetune-epochs 2`
-
-Training checkpoints after every epoch and resumes automatically if interrupted.
-
-**Outputs written to `results/`:** `metrics.json` (accuracy vs. baselines), `per_genre.csv`, `confusion_matrix.png`, `top_confusions.csv`, `learning_curves.png`, `gradcam_examples.png`, `test_predictions.csv`.
-
-## Interpreting the outcomes
-
-| If the evaluation shows… | It suggests… |
-|---|---|
-| Accuracy well above the baselines | Posters carry consistent, learnable genre signals, so a model can serve as a marketing check |
-| Accuracy close to the baselines | Posters signal genre weakly; studios may rely more on title, cast and trailers than on design |
-| High recall for Horror, Animation, Sci-Fi; low for Drama | Some genres have strong visual conventions while broad genres lack a visual identity |
-| Frequent Action ↔ Adventure confusion | The two share a visual language, a challenge for a studio trying to stand out |
-| Grad-CAM focusing on faces, colour and objects | The model has learned genuine design conventions |
-| Grad-CAM focusing on title text or logos | The model is taking a shortcut; its predictions say less about visual design |
 
 ## Limitations
 
-- Genre labels come from IMDb and are assigned per film, not per poster. Some posters are deliberately ambiguous.
-- The single-label rule simplifies films that genuinely belong to several genres.
-- Poster styles change over time. A model trained on one era may not transfer to another.
+- Genre tags describe the film, not the poster, and the single-label rule simplifies multi-genre films; part of the error is label noise.
+- About a quarter of poster links no longer work, and training data is concentrated in recent decades.
+- Posters are low resolution (about 182 × 268 px), and each experiment was run once with one seed, so differences of about a point are within noise.
+- Used as a marketing check, a model like this rewards convention and could discourage original designs; it should inform a designer, not replace one.
 
-## Data source and license
+**Next steps:** multi-label classification, longer training at the lower learning rate, masking title text to test reliance on it, and relating "genre clarity" to box office performance.
 
-Poster images and genre labels: IMDb, via the Kaggle dataset linked above. Images are used for non-commercial research and are not redistributed in this repository. Code: MIT License.
+## Data and license
+
+Poster images and genre labels come from IMDb via the Kaggle dataset above and are used for non-commercial research. The images are downloaded by the code and not stored in this repository; figures show small excerpts for analysis. This product uses the TMDB API but is not endorsed or certified by TMDB. Code: MIT License.
